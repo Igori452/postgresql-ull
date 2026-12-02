@@ -1,19 +1,16 @@
--- SFUNC: state + timestamp + value + interval + refTime
-CREATE FUNCTION sliding_hll_accum(internal, timestamptz, bigint, interval, timestamptz)
+CREATE OR REPLACE FUNCTION sliding_hll_accum(internal, bigint)
 RETURNS internal
 AS 'MODULE_PATHNAME', 'sliding_hll_accum'
-LANGUAGE C IMMUTABLE PARALLEL SAFE;
+LANGUAGE C IMMUTABLE;
 
--- FINALFUNC: state + timestamp + value + interval + refTime
-CREATE FUNCTION sliding_hll_final(internal, timestamptz, bigint, interval, timestamptz)
+CREATE OR REPLACE FUNCTION sliding_hll_final(internal)
 RETURNS bigint
 AS 'MODULE_PATHNAME', 'sliding_hll_final'
-LANGUAGE C IMMUTABLE PARALLEL SAFE;
+LANGUAGE C IMMUTABLE;
 
-CREATE AGGREGATE sliding_count_distinct(timestamptz, bigint, interval, timestamptz) (
+DROP AGGREGATE IF EXISTS ultra_log_log(bigint);
+CREATE AGGREGATE ultra_log_log(bigint) (
     SFUNC = sliding_hll_accum,
     STYPE = internal,
-    FINALFUNC = sliding_hll_final,
-    FINALFUNC_EXTRA,
-    PARALLEL = SAFE
+    FINALFUNC = sliding_hll_final
 );

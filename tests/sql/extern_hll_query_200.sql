@@ -1,7 +1,12 @@
 \timing on
 
--- SET max_parallel_workers_per_gather = 0;
+SET max_parallel_workers_per_gather = 0;
 
+SET enable_indexscan = off;
+SET enable_bitmapscan = off;
+SET enable_indexonlyscan = off;
+
+/*
 -- Построение таблицы суточной агрегации
 DROP TABLE IF EXISTS daily_uniques;
 CREATE TABLE daily_uniques AS
@@ -57,49 +62,49 @@ FROM daily_uniques
 WHERE day BETWEEN (NOW() - INTERVAL '365 days' - INTERVAL '730 days')::date
                 AND (NOW() - INTERVAL '365 days')::date;
 
-
+*/
 
 -- 180 дней — вычисление на лету
 EXPLAIN (ANALYZE, BUFFERS, TIMING)
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '180 days' AND NOW();
+WHERE viewed_at BETWEEN NOW() - INTERVAL '180 days' AND NOW();
 
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '180 days' AND NOW();
+WHERE viewed_at BETWEEN NOW() - INTERVAL '180 days' AND NOW();
 
 
 -- 365 дней — вычисление на лету
 EXPLAIN (ANALYZE, BUFFERS, TIMING)
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '365 days' AND NOW();
+WHERE viewed_at BETWEEN NOW() - INTERVAL '365 days' AND NOW();
 
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '365 days' AND NOW();
+WHERE viewed_at BETWEEN NOW() - INTERVAL '365 days' AND NOW();
 
 
 -- 730 дней — вычисление на лету
 EXPLAIN (ANALYZE, BUFFERS, TIMING)
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '730 days' AND NOW();
+WHERE viewed_at BETWEEN NOW() - INTERVAL '730 days' AND NOW();
 
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '730 days' AND NOW();
+WHERE viewed_at BETWEEN NOW() - INTERVAL '730 days' AND NOW();
 
 
 -- 730 дней, окончание 365 дней назад — вычисление на лету
 EXPLAIN (ANALYZE, BUFFERS, TIMING)
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '365 days' - INTERVAL '730 days'
+WHERE viewed_at BETWEEN NOW() - INTERVAL '365 days' - INTERVAL '730 days'
                                   AND NOW() - INTERVAL '365 days';
 
 SELECT hll_cardinality(hll_add_agg(hll_hash_bigint(user_id::bigint), 12))
 FROM user_logs
-WHERE viewed_at::timestamptz BETWEEN NOW() - INTERVAL '365 days' - INTERVAL '730 days'
+WHERE viewed_at BETWEEN NOW() - INTERVAL '365 days' - INTERVAL '730 days'
                                   AND NOW() - INTERVAL '365 days';

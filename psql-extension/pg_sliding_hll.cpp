@@ -5,12 +5,11 @@ extern "C" {
 #include <fmgr.h>
 #include <utils/builtins.h>
 #include <utils/memutils.h>
-#include <utils/timestamp.h>
 }
 
 #include <cmath>
-#include <chrono>
 #include <cstdint>
+#include <new>
 
 extern "C" {
 
@@ -21,83 +20,57 @@ PG_FUNCTION_INFO_V1(sliding_hll_final);
 
 }
 
-namespace {
-
-constexpr int64 PG_EPOCH_OFFSET_US = 946684800LL * 1000000LL;
-
-std::chrono::system_clock::time_point tstz_to_time_point(TimestampTz tstz)
-{
-    int64 unix_us = tstz + PG_EPOCH_OFFSET_US;
-    return std::chrono::system_clock::time_point{
-        std::chrono::microseconds{unix_us}
-    };
-}
-
-} // namespace
-
+// В pg_sliding_hll.cpp — плоское размещение в palloc без std::vector и деструкторов:
 extern "C" Datum sliding_hll_accum(PG_FUNCTION_ARGS)
 {
-    // Ожидаемые аргументы SQL-агрегата:
-    // 0 = state (внутреннее состояние)
-    // 1 = timestamp (время события из таблицы)
-    // 2 = value (значение для подсчета уникальных)
-    // 3 = interval (длина окна назад, например '1 year')
-    // 4 = startTimeWindow (точка "старта", от которой отматываем назад)
-
-    if (PG_ARGISNULL(3)) {
-        ereport(ERROR, (errmsg("sliding_hll: interval cannot be NULL")));
-    }
-    if (PG_ARGISNULL(4)) {
-        ereport(ERROR, (errmsg("sliding_hll: startTimeWindow cannot be NULL")));
+    if (PG_ARGISNULL(1)) 
+    {
+        PG_RETURN_POINTER(PG_ARGISNULL(0) ? nullptr : PG_GETARG_POINTER(0));
     }
 
-    Interval *interval = PG_GETARG_INTERVAL_P(3);
-    TimestampTz start_tstz = PG_GETARG_TIMESTAMPTZ(4);
-    auto start_time_chrono = tstz_to_time_point(start_tstz);
+    UltraLogLog *state = nullptr;
 
-    int64 total_microseconds = interval->time
-                             + interval->day  * USECS_PER_DAY
-                             + interval->month * DAYS_PER_MONTH * USECS_PER_DAY;
-    auto window_chrono = std::chrono::nanoseconds{
-        std::chrono::microseconds{total_microseconds}
-    };
-
-    LFPM *state = nullptr;
-
-    if (PG_ARGISNULL(0)) {
+    if (PG_ARGISNULL(0)) [[unlikely]]
+    {
         MemoryContext aggcontext;
-        if (!AggCheckCallContext(fcinfo, &aggcontext))
-            elog(ERROR, "sliding_hll: not in aggregate context");
+        if (!AggCheckCallContext(fcinfo, &aggcontext)) 
+        {
+            elog(ERROR, "ultra_log_log: not in aggregate context");
+        }
 
         MemoryContext oldcontext = MemoryContextSwitchTo(aggcontext);
-        
-        state = new (palloc(sizeof(LFPM))) LFPM(12, start_time_chrono, window_chrono);
-        
+
+        constexpr uint8_t P = 12;
+        constexpr size_t M = 1ULL << P;
+        // Выделяем одним плоским блоком: [объект UltraLogLog] + [64 байта запас для выравнивания] + [4096 байт регистров]
+        char *raw = static_cast<char *>(palloc0(sizeof(UltraLogLog) + 64 + M));
+        uintptr_t addr = reinterpret_cast<uintptr_t>(raw + sizeof(UltraLogLog));
+        uint8_t *aligned_regs = reinterpret_cast<uint8_t *>((addr + 63) & ~uintptr_t(63));
+
+        state = new (raw) UltraLogLog(P, std::span<uint8_t>(aligned_regs, M), false);
+
         MemoryContextSwitchTo(oldcontext);
-    } else {
-        state = reinterpret_cast<LFPM *>(PG_GETARG_POINTER(0));
+    } 
+    else 
+    {
+        state = reinterpret_cast<UltraLogLog *>(PG_GETARG_POINTER(0));
     }
 
-    // Добавляем элемент потока
-    if (!PG_ARGISNULL(1) && !PG_ARGISNULL(2)) {
-        TimestampTz tstz = PG_GETARG_TIMESTAMPTZ(1);
-        int64       item = PG_GETARG_INT64(2);
-        auto event_time = tstz_to_time_point(tstz);
-        
-        state->add(event_time, static_cast<uint64_t>(item));
-    }
-
+    state->add(static_cast<uint64_t>(PG_GETARG_INT64(1)));
     PG_RETURN_POINTER(state);
 }
 
 extern "C" Datum sliding_hll_final(PG_FUNCTION_ARGS)
 {
-    if (PG_ARGISNULL(0))
+    if (PG_ARGISNULL(0)) 
+    {
         PG_RETURN_INT64(0);
+    }
 
-    LFPM *state = reinterpret_cast<LFPM *>(PG_GETARG_POINTER(0));
+    UltraLogLog *state = reinterpret_cast<UltraLogLog *>(PG_GETARG_POINTER(0));
 
-    const auto [cardinality, err] = state->cardinality();
-    
+    // Используем эталонный оценщик MLE из статьи Эртля
+    const auto [cardinality, err] = state->cardinality(UltraLogLog::Estimator::MLE);
+
     PG_RETURN_INT64(static_cast<int64>(std::round(cardinality)));
 }
