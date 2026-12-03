@@ -6,11 +6,7 @@ CONTAINER_NAME=pg-test-container
 IMAGE_NAME=pg-test
 PORT=5432
 
-# Пути для генератора датасетов
-GEN_SCRIPT = tests/csv_generator/csv_generator.py
-GEN_DIR = tests/csv_generator
-
-.PHONY: build run connect sql-data stop clean restart rebuild
+.PHONY: build run connect stop start clean restart rebuild init-so bench-so bench-so-add
 
 # Сборка чистого образа без секретов
 build:
@@ -20,74 +16,19 @@ build:
 run:
 	docker run -d \
 		--name $(CONTAINER_NAME) \
+		--shm-size=2g \
 		-p $(PORT):5432 \
 		-e POSTGRES_USER=$(DB_USER) \
 		-e POSTGRES_PASSWORD=$(DB_PASSWORD) \
 		-e POSTGRES_DB=$(DB_NAME) \
 		-v $(CURDIR)/tests/csv_generator:/tmp \
-		$(IMAGE_NAME)
+		$(IMAGE_NAME) \
+		-c shared_buffers=2GB \
+		-c work_mem=64MB
 
 # Подключение к контейнеру
 connect:
 	docker exec -it $(CONTAINER_NAME) psql -U $(DB_USER) -d $(DB_NAME)
-
-# Выполнить скрипт наполнения большим количеством данных
-sql-data-100:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/big_data_100.sql
-sql-data-200:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/big_data_200.sql
-sql-data-500:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/big_data_500.sql
-
-# Выполнить скрипт базового запроса
-sql-count-500:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/count_query_500.sql
-sql-count-200:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/count_query_200.sql
-sql-count-100:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/count_query_100.sql
-
-# Выполнить скрипт hll запроса
-sql-hll-500:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/HLL_query_500.sql
-sql-hll-200:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/HLL_query_200.sql
-sql-hll-100:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/HLL_query_100.sql
-
-# Выполнить скрипт hll запроса (расширение)
-sql-extern-hll-100:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/extern_hll_query_100.sql
-sql-extern-hll-200:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/extern_hll_query_200.sql
-sql-extern-hll-500:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/extern_hll_query_500.sql
-
-# Нагрузочное тестирование (запуск в разных терминалах)
-load-workers:
-	docker exec -it pg-test-container fill_workers.sh $(or $(NUM_QUERIES),4) $(or $(DURATION),120)
-
-sql-load-extern-hll-200:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/load_extern_hll_query.sql
-
-sql-load-hll-200:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/load_HLL_query.sql
-
-sql-load-extern-hll-500:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/load_extern_hll_query_500.sql
-
-sql-load-hll-500:
-	docker exec -i pg-test-container psql -U test_user -d test_db < tests/sql/load_HLL_query_500.sql
-
-# Генерация датасетов
-generate-100:
-	python3 $(GEN_SCRIPT) 100000000 100000 365 $(GEN_DIR)/data_100.csv
-
-generate-200:
-	python3 $(GEN_SCRIPT) 200000000 60000000 1095 $(GEN_DIR)/data_200.csv
-
-generate-500:
-	python3 $(GEN_SCRIPT) 500000000 450000000 1825 $(GEN_DIR)/data_500.csv
 
 # Остановить контейнер
 stop:
@@ -106,3 +47,17 @@ restart: clean run
 
 # Пересборка контейнера (очистка, новая сборка и запуск)
 rebuild: clean build run
+
+# Инициализации базы данных (тербует собранные расширения)
+init-so:
+	docker exec -i $(CONTAINER_NAME) psql -U $(DB_USER) -d postgres -c "DROP DATABASE IF EXISTS stackoverflow;"
+	docker exec -i $(CONTAINER_NAME) psql -U $(DB_USER) -d postgres -c "CREATE DATABASE stackoverflow;"
+	docker exec -i $(CONTAINER_NAME) psql -U $(DB_USER) -d stackoverflow < tests/sql/init_so_schema.sql
+
+# Перезапись файла результатов
+bench-so:
+	docker exec -i $(CONTAINER_NAME) psql -U $(DB_USER) -d stackoverflow < tests/sql/benchmark_so.sql > results_so.txt
+
+# Дописывание нового прогона в конец файла
+bench-so-add:
+	docker exec -i $(CONTAINER_NAME) psql -U $(DB_USER) -d stackoverflow < tests/sql/benchmark_so.sql >> results_so.txt

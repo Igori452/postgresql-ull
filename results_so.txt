@@ -1,0 +1,1120 @@
+Timing is on.
+Pager usage is off.
+SET
+Time: 0.341 ms
+SET
+Time: 0.097 ms
+ pg_prewarm 
+------------
+      13006
+(1 row)
+
+Time: 138.476 ms
+ pg_prewarm 
+------------
+      73530
+(1 row)
+
+Time: 1992.888 ms (00:01.993)
+ pg_prewarm 
+------------
+     183824
+(1 row)
+
+Time: 1655.920 ms (00:01.656)
+ pg_prewarm 
+------------
+     254778
+(1 row)
+
+Time: 4951.468 ms (00:04.951)
+=== QUERY 1: Single Ad-hoc Scan ===
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=936626.51..936626.52 rows=1 width=8) (actual time=2802.658..2802.659 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.042..2525.525 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=84 read=45 dirtied=1
+ Planning Time: 17.818 ms
+ Execution Time: 2803.354 ms
+(10 rows)
+
+Time: 2966.434 ms (00:02.966)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=952549.60..952549.61 rows=1 width=8) (actual time=2769.223..2769.224 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.007..2421.827 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=5 read=1
+ Planning Time: 0.119 ms
+ Execution Time: 2769.665 ms
+(10 rows)
+
+Time: 2770.240 ms (00:02.770)
+=== QUERY 2: High-Cardinality GROUP BY ===
+SET
+Time: 0.119 ms
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3104788.26..3468937.46 rows=3443205 width=12) (actual time=12000.018..14135.198 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 512  Batches: 513  Memory Usage: 131865kB  Disk Usage: 842248kB
+   Buffers: shared hit=254778, temp read=67697 written=171973
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.017..2687.784 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=30 read=9
+ Planning Time: 13.047 ms
+ Execution Time: 14242.893 ms
+(10 rows)
+
+Time: 14256.383 ms (00:14.256)
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=5254796.00..5940054.34 rows=3443205 width=12) (actual time=18462.518..23695.502 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131213kB  Disk Usage: 1646088kB
+   Buffers: shared hit=254778, temp read=133363 written=337665
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.008..2704.235 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.086 ms
+ Execution Time: 23874.654 ms
+(10 rows)
+
+Time: 23875.120 ms (00:23.875)
+RESET
+Time: 0.101 ms
+=== QUERY 3: Heavy JOIN + Multi-dimensional GROUP BY ===
+SET
+Time: 0.122 ms
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3780296.71..4206923.11 rows=2400000 width=20) (actual time=30464.786..33948.749 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 256  Batches: 257  Memory Usage: 133913kB  Disk Usage: 880648kB
+   Buffers: shared hit=248856 read=18928, temp read=94621 written=203648
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=452.962..19676.029 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=248856 read=18928
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.006..1597.629 rows=40000000 loops=1)
+               Buffers: shared hit=248856 read=5922
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=451.705..451.706 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared read=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.013..146.768 rows=2000000 loops=1)
+                     Buffers: shared read=13006
+ Planning:
+   Buffers: shared hit=67 read=11
+ Planning Time: 2.105 ms
+ Execution Time: 34092.339 ms
+(18 rows)
+
+Time: 34106.935 ms (00:34.107)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=6242805.57..7066058.38 rows=2400000 width=20) (actual time=32061.397..38732.502 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131325kB  Disk Usage: 1921032kB
+   Buffers: shared hit=261894 read=5890, temp read=162051 written=401195
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=405.806..20392.859 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=261894 read=5890
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.005..1661.450 rows=40000000 loops=1)
+               Buffers: shared hit=248888 read=5890
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=404.646..404.647 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared hit=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.008..116.957 rows=2000000 loops=1)
+                     Buffers: shared hit=13006
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.171 ms
+ Execution Time: 38951.341 ms
+(18 rows)
+
+Time: 38952.185 ms (00:38.952)
+RESET
+Time: 0.111 ms
+=== QUERY 4: Parallel Multi-Worker Aggregation ===
+SET
+Time: 0.101 ms
+SET
+Time: 0.077 ms
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1471905.48..3275933.36 rows=3443205 width=12) (actual time=3123.701..3423.889 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=248948 read=5858
+   ->  Gather Merge  (cost=1471905.48..3120989.13 rows=13772820 width=36) (actual time=3123.531..3176.630 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=248948 read=5858
+         ->  Sort  (cost=1470905.42..1479513.44 rows=3443205 width=36) (actual time=3107.779..3110.189 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 40697kB
+               Buffers: shared hit=248948 read=5858
+               Worker 0:  Sort Method: quicksort  Memory: 40697kB
+               Worker 1:  Sort Method: quicksort  Memory: 40697kB
+               Worker 2:  Sort Method: quicksort  Memory: 40697kB
+               Worker 3:  Sort Method: quicksort  Memory: 40697kB
+               ->  Partial HashAggregate  (cost=967280.56..1097053.92 rows=3443205 width=36) (actual time=3077.518..3087.442 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 128  Batches: 1  Memory Usage: 83481kB
+                     Buffers: shared hit=248920 read=5858
+                     Worker 0:  Batches: 1  Memory Usage: 83481kB
+                     Worker 1:  Batches: 1  Memory Usage: 83481kB
+                     Worker 2:  Batches: 1  Memory Usage: 83481kB
+                     Worker 3:  Batches: 1  Memory Usage: 83481kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.019..589.235 rows=8000000 loops=5)
+                           Buffers: shared hit=248920 read=5858
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.136 ms
+ Execution Time: 3424.510 ms
+(29 rows)
+
+Time: 3424.948 ms (00:03.425)
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1496905.57..3309541.46 rows=3443205 width=12) (actual time=4564.300..5103.570 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=249108 read=5698, temp read=87546 written=226032
+   ->  Gather Merge  (cost=1496905.57..3145989.22 rows=13772820 width=36) (actual time=4564.241..4662.260 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=249108 read=5698, temp read=87546 written=226032
+         ->  Sort  (cost=1495905.51..1504513.53 rows=3443205 width=36) (actual time=4431.624..4434.479 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 41166kB
+               Buffers: shared hit=249108 read=5698, temp read=87546 written=226032
+               Worker 0:  Sort Method: quicksort  Memory: 41166kB
+               Worker 1:  Sort Method: quicksort  Memory: 41166kB
+               Worker 2:  Sort Method: quicksort  Memory: 41166kB
+               Worker 3:  Sort Method: quicksort  Memory: 41166kB
+               ->  Partial HashAggregate  (cost=992280.66..1122054.01 rows=3443205 width=36) (actual time=3539.316..4418.266 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 1024  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 228872kB
+                     Buffers: shared hit=249080 read=5698, temp read=87546 written=226032
+                     Worker 0:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 229704kB
+                     Worker 1:  Batches: 1020  Memory Usage: 524452kB  Disk Usage: 214472kB
+                     Worker 2:  Batches: 1021  Memory Usage: 524452kB  Disk Usage: 225288kB
+                     Worker 3:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 218312kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.019..604.900 rows=8000000 loops=5)
+                           Buffers: shared hit=249080 read=5698
+ Planning:
+   Buffers: shared hit=11 read=2
+ Planning Time: 0.148 ms
+ Execution Time: 5129.541 ms
+(29 rows)
+
+Time: 5169.992 ms (00:05.170)
+RESET
+Time: 0.094 ms
+RESET
+Time: 0.131 ms
+Timing is on.
+Pager usage is off.
+SET
+Time: 0.276 ms
+SET
+Time: 0.110 ms
+ pg_prewarm 
+------------
+      13006
+(1 row)
+
+Time: 157.026 ms
+ pg_prewarm 
+------------
+      73530
+(1 row)
+
+Time: 2109.665 ms (00:02.110)
+ pg_prewarm 
+------------
+     183824
+(1 row)
+
+Time: 1718.903 ms (00:01.719)
+ pg_prewarm 
+------------
+     254778
+(1 row)
+
+Time: 1206.077 ms (00:01.206)
+=== QUERY 1: Single Ad-hoc Scan ===
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=936626.51..936626.52 rows=1 width=8) (actual time=2730.160..2730.161 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.012..2437.177 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=113 read=21
+ Planning Time: 1.073 ms
+ Execution Time: 2730.392 ms
+(10 rows)
+
+Time: 2733.029 ms (00:02.733)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=952549.60..952549.61 rows=1 width=8) (actual time=2754.187..2754.188 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.006..2408.884 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.081 ms
+ Execution Time: 2754.800 ms
+(10 rows)
+
+Time: 2755.847 ms (00:02.756)
+=== QUERY 2: High-Cardinality GROUP BY ===
+SET
+Time: 0.133 ms
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3104788.26..3468937.46 rows=3443205 width=12) (actual time=11634.255..13768.678 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 512  Batches: 513  Memory Usage: 131865kB  Disk Usage: 842248kB
+   Buffers: shared hit=254778, temp read=67697 written=171973
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.015..2666.735 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=41 read=3
+ Planning Time: 0.678 ms
+ Execution Time: 14465.889 ms
+(10 rows)
+
+Time: 14479.317 ms (00:14.479)
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=5254796.00..5940054.34 rows=3443205 width=12) (actual time=12821.718..18204.806 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131213kB  Disk Usage: 1646088kB
+   Buffers: shared hit=254778, temp read=133363 written=337665
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.019..2693.382 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.147 ms
+ Execution Time: 18400.876 ms
+(10 rows)
+
+Time: 18401.621 ms (00:18.402)
+RESET
+Time: 0.087 ms
+=== QUERY 3: Heavy JOIN + Multi-dimensional GROUP BY ===
+SET
+Time: 0.129 ms
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3780296.71..4206923.11 rows=2400000 width=20) (actual time=30696.878..34101.907 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 256  Batches: 257  Memory Usage: 133913kB  Disk Usage: 880648kB
+   Buffers: shared hit=248885 read=18899, temp read=94621 written=203648
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=528.534..19921.314 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=248885 read=18899
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.006..1595.474 rows=40000000 loops=1)
+               Buffers: shared hit=248885 read=5893
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=527.038..527.039 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared read=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.013..184.703 rows=2000000 loops=1)
+                     Buffers: shared read=13006
+ Planning:
+   Buffers: shared hit=60 read=11
+ Planning Time: 1.693 ms
+ Execution Time: 34219.066 ms
+(18 rows)
+
+Time: 34225.093 ms (00:34.225)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=6242805.57..7066058.38 rows=2400000 width=20) (actual time=30312.472..37041.543 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131325kB  Disk Usage: 1921032kB
+   Buffers: shared hit=261923 read=5861, temp read=162051 written=401195
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=419.164..19639.552 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=261923 read=5861
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.005..1643.828 rows=40000000 loops=1)
+               Buffers: shared hit=248917 read=5861
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=417.867..417.868 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared hit=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.009..118.677 rows=2000000 loops=1)
+                     Buffers: shared hit=13006
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.156 ms
+ Execution Time: 37254.433 ms
+(18 rows)
+
+Time: 37255.230 ms (00:37.255)
+RESET
+Time: 0.094 ms
+=== QUERY 4: Parallel Multi-Worker Aggregation ===
+SET
+Time: 0.109 ms
+SET
+Time: 0.081 ms
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1471905.48..3275933.36 rows=3443205 width=12) (actual time=3091.123..3383.674 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=248977 read=5829
+   ->  Gather Merge  (cost=1471905.48..3120989.13 rows=13772820 width=36) (actual time=3090.751..3140.871 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=248977 read=5829
+         ->  Sort  (cost=1470905.42..1479513.44 rows=3443205 width=36) (actual time=3075.641..3078.108 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 40697kB
+               Buffers: shared hit=248977 read=5829
+               Worker 0:  Sort Method: quicksort  Memory: 40697kB
+               Worker 1:  Sort Method: quicksort  Memory: 40697kB
+               Worker 2:  Sort Method: quicksort  Memory: 40697kB
+               Worker 3:  Sort Method: quicksort  Memory: 40697kB
+               ->  Partial HashAggregate  (cost=967280.56..1097053.92 rows=3443205 width=36) (actual time=3045.678..3055.838 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 128  Batches: 1  Memory Usage: 83481kB
+                     Buffers: shared hit=248949 read=5829
+                     Worker 0:  Batches: 1  Memory Usage: 83481kB
+                     Worker 1:  Batches: 1  Memory Usage: 83481kB
+                     Worker 2:  Batches: 1  Memory Usage: 83481kB
+                     Worker 3:  Batches: 1  Memory Usage: 83481kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.024..585.338 rows=8000000 loops=5)
+                           Buffers: shared hit=248949 read=5829
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.114 ms
+ Execution Time: 3384.331 ms
+(29 rows)
+
+Time: 3384.787 ms (00:03.385)
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1496905.57..3309541.46 rows=3443205 width=12) (actual time=12966.533..13878.634 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=249137 read=5669, temp read=87410 written=222370
+   ->  Gather Merge  (cost=1496905.57..3145989.22 rows=13772820 width=36) (actual time=12966.453..13432.999 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=249137 read=5669, temp read=87410 written=222370
+         ->  Sort  (cost=1495905.51..1504513.53 rows=3443205 width=36) (actual time=6159.443..6164.068 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 41166kB
+               Buffers: shared hit=249137 read=5669, temp read=87410 written=222370
+               Worker 0:  Sort Method: quicksort  Memory: 41166kB
+               Worker 1:  Sort Method: quicksort  Memory: 41166kB
+               Worker 2:  Sort Method: quicksort  Memory: 41166kB
+               Worker 3:  Sort Method: quicksort  Memory: 41166kB
+               ->  Partial HashAggregate  (cost=992280.66..1122054.01 rows=3443205 width=36) (actual time=3685.547..6145.342 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 1024  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 187528kB
+                     Buffers: shared hit=249109 read=5669, temp read=87410 written=222370
+                     Worker 0:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 231496kB
+                     Worker 1:  Batches: 1022  Memory Usage: 524452kB  Disk Usage: 232520kB
+                     Worker 2:  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 207240kB
+                     Worker 3:  Batches: 1021  Memory Usage: 524452kB  Disk Usage: 229768kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.019..593.489 rows=8000000 loops=5)
+                           Buffers: shared hit=249109 read=5669
+ Planning:
+   Buffers: shared hit=11 read=2
+ Planning Time: 11.736 ms
+ Execution Time: 14491.730 ms
+(29 rows)
+
+Time: 14553.217 ms (00:14.553)
+RESET
+Time: 0.600 ms
+RESET
+Time: 0.128 ms
+Timing is on.
+Pager usage is off.
+SET
+Time: 0.178 ms
+SET
+Time: 0.107 ms
+ pg_prewarm 
+------------
+      13006
+(1 row)
+
+Time: 129.007 ms
+ pg_prewarm 
+------------
+      73530
+(1 row)
+
+Time: 1952.147 ms (00:01.952)
+ pg_prewarm 
+------------
+     183824
+(1 row)
+
+Time: 1835.602 ms (00:01.836)
+ pg_prewarm 
+------------
+     254778
+(1 row)
+
+Time: 1280.174 ms (00:01.280)
+=== QUERY 1: Single Ad-hoc Scan ===
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=936626.51..936626.52 rows=1 width=8) (actual time=2730.951..2730.952 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.013..2428.536 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=113 read=21
+ Planning Time: 1.606 ms
+ Execution Time: 2731.444 ms
+(10 rows)
+
+Time: 2736.311 ms (00:02.736)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=952549.60..952549.61 rows=1 width=8) (actual time=2774.877..2774.878 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.006..2424.383 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.111 ms
+ Execution Time: 2775.220 ms
+(10 rows)
+
+Time: 2775.839 ms (00:02.776)
+=== QUERY 2: High-Cardinality GROUP BY ===
+SET
+Time: 0.140 ms
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3104788.26..3468937.46 rows=3443205 width=12) (actual time=11806.262..13946.118 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 512  Batches: 513  Memory Usage: 131865kB  Disk Usage: 842248kB
+   Buffers: shared hit=254778, temp read=67697 written=171973
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.018..2678.660 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=41 read=3
+ Planning Time: 12.426 ms
+ Execution Time: 14649.019 ms
+(10 rows)
+
+Time: 14661.992 ms (00:14.662)
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=5254796.00..5940054.34 rows=3443205 width=12) (actual time=21693.425..26941.225 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131213kB  Disk Usage: 1646088kB
+   Buffers: shared hit=254778, temp read=133363 written=337665
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.013..2678.173 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.133 ms
+ Execution Time: 27115.949 ms
+(10 rows)
+
+Time: 27116.644 ms (00:27.117)
+RESET
+Time: 0.088 ms
+=== QUERY 3: Heavy JOIN + Multi-dimensional GROUP BY ===
+SET
+Time: 0.088 ms
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3780296.71..4206923.11 rows=2400000 width=20) (actual time=30404.339..33723.669 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 256  Batches: 257  Memory Usage: 133913kB  Disk Usage: 880648kB
+   Buffers: shared hit=248886 read=18898, temp read=94621 written=203648
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=522.594..19702.200 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=248886 read=18898
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.007..1579.844 rows=40000000 loops=1)
+               Buffers: shared hit=248886 read=5892
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=521.343..521.344 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared read=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.011..185.022 rows=2000000 loops=1)
+                     Buffers: shared read=13006
+ Planning:
+   Buffers: shared hit=60 read=11
+ Planning Time: 2.392 ms
+ Execution Time: 33843.122 ms
+(18 rows)
+
+Time: 33858.120 ms (00:33.858)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=6242805.57..7066058.38 rows=2400000 width=20) (actual time=30416.076..36957.372 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131325kB  Disk Usage: 1921032kB
+   Buffers: shared hit=261924 read=5860, temp read=162051 written=401195
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=416.034..19673.898 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=261924 read=5860
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.010..1648.320 rows=40000000 loops=1)
+               Buffers: shared hit=248918 read=5860
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=414.719..414.720 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared hit=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.009..118.594 rows=2000000 loops=1)
+                     Buffers: shared hit=13006
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.160 ms
+ Execution Time: 37174.090 ms
+(18 rows)
+
+Time: 37174.588 ms (00:37.175)
+RESET
+Time: 0.151 ms
+=== QUERY 4: Parallel Multi-Worker Aggregation ===
+SET
+Time: 0.114 ms
+SET
+Time: 0.088 ms
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1471905.48..3275933.36 rows=3443205 width=12) (actual time=3075.628..3353.082 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=248978 read=5828
+   ->  Gather Merge  (cost=1471905.48..3120989.13 rows=13772820 width=36) (actual time=3075.306..3123.457 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=248978 read=5828
+         ->  Sort  (cost=1470905.42..1479513.44 rows=3443205 width=36) (actual time=3053.620..3056.067 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 40697kB
+               Buffers: shared hit=248978 read=5828
+               Worker 0:  Sort Method: quicksort  Memory: 40697kB
+               Worker 1:  Sort Method: quicksort  Memory: 40697kB
+               Worker 2:  Sort Method: quicksort  Memory: 40697kB
+               Worker 3:  Sort Method: quicksort  Memory: 40697kB
+               ->  Partial HashAggregate  (cost=967280.56..1097053.92 rows=3443205 width=36) (actual time=3023.535..3033.709 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 128  Batches: 1  Memory Usage: 83481kB
+                     Buffers: shared hit=248950 read=5828
+                     Worker 0:  Batches: 1  Memory Usage: 83481kB
+                     Worker 1:  Batches: 1  Memory Usage: 83481kB
+                     Worker 2:  Batches: 1  Memory Usage: 83481kB
+                     Worker 3:  Batches: 1  Memory Usage: 83481kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.019..586.120 rows=8000000 loops=5)
+                           Buffers: shared hit=248950 read=5828
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.170 ms
+ Execution Time: 3353.739 ms
+(29 rows)
+
+Time: 3354.344 ms (00:03.354)
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1496905.57..3309541.46 rows=3443205 width=12) (actual time=10859.059..11432.893 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=249138 read=5668, temp read=87500 written=228514
+   ->  Gather Merge  (cost=1496905.57..3145989.22 rows=13772820 width=36) (actual time=10858.915..10971.048 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=249138 read=5668, temp read=87500 written=228514
+         ->  Sort  (cost=1495905.51..1504513.53 rows=3443205 width=36) (actual time=9613.928..9618.328 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 41166kB
+               Buffers: shared hit=249138 read=5668, temp read=87500 written=228514
+               Worker 0:  Sort Method: quicksort  Memory: 41166kB
+               Worker 1:  Sort Method: quicksort  Memory: 41166kB
+               Worker 2:  Sort Method: quicksort  Memory: 41166kB
+               Worker 3:  Sort Method: quicksort  Memory: 41166kB
+               ->  Partial HashAggregate  (cost=992280.66..1122054.01 rows=3443205 width=36) (actual time=4289.689..9597.200 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 1024  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 228104kB
+                     Buffers: shared hit=249110 read=5668, temp read=87500 written=228514
+                     Worker 0:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 231112kB
+                     Worker 1:  Batches: 1025  Memory Usage: 524452kB  Disk Usage: 229640kB
+                     Worker 2:  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 214280kB
+                     Worker 3:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 233800kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.018..597.104 rows=8000000 loops=5)
+                           Buffers: shared hit=249110 read=5668
+ Planning:
+   Buffers: shared hit=11 read=2
+ Planning Time: 12.353 ms
+ Execution Time: 11463.555 ms
+(29 rows)
+
+Time: 11524.035 ms (00:11.524)
+RESET
+Time: 0.136 ms
+RESET
+Time: 0.071 ms
+Timing is on.
+Pager usage is off.
+SET
+Time: 0.204 ms
+SET
+Time: 0.104 ms
+ pg_prewarm 
+------------
+      13006
+(1 row)
+
+Time: 131.142 ms
+ pg_prewarm 
+------------
+      73530
+(1 row)
+
+Time: 1899.337 ms (00:01.899)
+ pg_prewarm 
+------------
+     183824
+(1 row)
+
+Time: 1792.009 ms (00:01.792)
+ pg_prewarm 
+------------
+     254778
+(1 row)
+
+Time: 1237.269 ms (00:01.237)
+=== QUERY 1: Single Ad-hoc Scan ===
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=936626.51..936626.52 rows=1 width=8) (actual time=2702.127..2702.128 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.013..2405.277 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=113 read=21
+ Planning Time: 1.609 ms
+ Execution Time: 2702.609 ms
+(10 rows)
+
+Time: 2707.118 ms (00:02.707)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=952549.60..952549.61 rows=1 width=8) (actual time=2793.882..2793.883 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.007..2441.786 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.110 ms
+ Execution Time: 2794.227 ms
+(10 rows)
+
+Time: 2794.853 ms (00:02.795)
+=== QUERY 2: High-Cardinality GROUP BY ===
+SET
+Time: 0.253 ms
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3104788.26..3468937.46 rows=3443205 width=12) (actual time=11474.000..13618.049 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 512  Batches: 513  Memory Usage: 131865kB  Disk Usage: 842248kB
+   Buffers: shared hit=254778, temp read=67697 written=171973
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.023..2674.355 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=41 read=3
+ Planning Time: 12.692 ms
+ Execution Time: 13723.773 ms
+(10 rows)
+
+Time: 13736.901 ms (00:13.737)
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=5254796.00..5940054.34 rows=3443205 width=12) (actual time=10051.115..15418.783 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131213kB  Disk Usage: 1646088kB
+   Buffers: shared hit=254778, temp read=133363 written=337665
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.011..2590.254 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.080 ms
+ Execution Time: 15604.146 ms
+(10 rows)
+
+Time: 15604.933 ms (00:15.605)
+RESET
+Time: 0.134 ms
+=== QUERY 3: Heavy JOIN + Multi-dimensional GROUP BY ===
+SET
+Time: 0.115 ms
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3780296.71..4206923.11 rows=2400000 width=20) (actual time=30828.308..34216.038 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 256  Batches: 257  Memory Usage: 133913kB  Disk Usage: 880648kB
+   Buffers: shared hit=248886 read=18898, temp read=94621 written=203648
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=536.016..19920.500 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=248886 read=18898
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.009..1589.772 rows=40000000 loops=1)
+               Buffers: shared hit=248886 read=5892
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=534.742..534.743 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared read=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.011..190.447 rows=2000000 loops=1)
+                     Buffers: shared read=13006
+ Planning:
+   Buffers: shared hit=60 read=11
+ Planning Time: 2.016 ms
+ Execution Time: 34337.535 ms
+(18 rows)
+
+Time: 34351.872 ms (00:34.352)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=6242805.57..7066058.38 rows=2400000 width=20) (actual time=30723.185..37226.467 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131325kB  Disk Usage: 1921032kB
+   Buffers: shared hit=261924 read=5860, temp read=162051 written=401195
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=419.218..19773.550 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=261924 read=5860
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.006..1649.381 rows=40000000 loops=1)
+               Buffers: shared hit=248918 read=5860
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=417.911..417.912 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared hit=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.008..119.178 rows=2000000 loops=1)
+                     Buffers: shared hit=13006
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.177 ms
+ Execution Time: 37446.334 ms
+(18 rows)
+
+Time: 37447.125 ms (00:37.447)
+RESET
+Time: 0.081 ms
+=== QUERY 4: Parallel Multi-Worker Aggregation ===
+SET
+Time: 0.092 ms
+SET
+Time: 0.150 ms
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1471905.48..3275933.36 rows=3443205 width=12) (actual time=3004.557..3285.420 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=248978 read=5828
+   ->  Gather Merge  (cost=1471905.48..3120989.13 rows=13772820 width=36) (actual time=3004.351..3053.483 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=248978 read=5828
+         ->  Sort  (cost=1470905.42..1479513.44 rows=3443205 width=36) (actual time=2982.637..2984.999 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 40697kB
+               Buffers: shared hit=248978 read=5828
+               Worker 0:  Sort Method: quicksort  Memory: 40697kB
+               Worker 1:  Sort Method: quicksort  Memory: 40697kB
+               Worker 2:  Sort Method: quicksort  Memory: 40697kB
+               Worker 3:  Sort Method: quicksort  Memory: 40697kB
+               ->  Partial HashAggregate  (cost=967280.56..1097053.92 rows=3443205 width=36) (actual time=2952.781..2962.828 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 128  Batches: 1  Memory Usage: 83481kB
+                     Buffers: shared hit=248950 read=5828
+                     Worker 0:  Batches: 1  Memory Usage: 83481kB
+                     Worker 1:  Batches: 1  Memory Usage: 83481kB
+                     Worker 2:  Batches: 1  Memory Usage: 83481kB
+                     Worker 3:  Batches: 1  Memory Usage: 83481kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.021..586.762 rows=8000000 loops=5)
+                           Buffers: shared hit=248950 read=5828
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.150 ms
+ Execution Time: 3286.052 ms
+(29 rows)
+
+Time: 3286.568 ms (00:03.287)
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1496905.57..3309541.46 rows=3443205 width=12) (actual time=10696.291..11258.831 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=249138 read=5668, temp read=87558 written=225686
+   ->  Gather Merge  (cost=1496905.57..3145989.22 rows=13772820 width=36) (actual time=10696.222..10806.929 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=249138 read=5668, temp read=87558 written=225686
+         ->  Sort  (cost=1495905.51..1504513.53 rows=3443205 width=36) (actual time=10586.080..10590.466 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 41166kB
+               Buffers: shared hit=249138 read=5668, temp read=87558 written=225686
+               Worker 0:  Sort Method: quicksort  Memory: 41166kB
+               Worker 1:  Sort Method: quicksort  Memory: 41166kB
+               Worker 2:  Sort Method: quicksort  Memory: 41166kB
+               Worker 3:  Sort Method: quicksort  Memory: 41166kB
+               ->  Partial HashAggregate  (cost=992280.66..1122054.01 rows=3443205 width=36) (actual time=3531.670..10569.581 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 1024  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 228872kB
+                     Buffers: shared hit=249110 read=5668, temp read=87558 written=225686
+                     Worker 0:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 230088kB
+                     Worker 1:  Batches: 1022  Memory Usage: 524452kB  Disk Usage: 228040kB
+                     Worker 2:  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 226184kB
+                     Worker 3:  Batches: 1021  Memory Usage: 524452kB  Disk Usage: 200968kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.022..600.635 rows=8000000 loops=5)
+                           Buffers: shared hit=249110 read=5668
+ Planning:
+   Buffers: shared hit=11 read=2
+ Planning Time: 12.257 ms
+ Execution Time: 11290.529 ms
+(29 rows)
+
+Time: 11350.519 ms (00:11.351)
+RESET
+Time: 0.071 ms
+RESET
+Time: 0.025 ms
+Timing is on.
+Pager usage is off.
+SET
+Time: 0.359 ms
+SET
+Time: 0.117 ms
+ pg_prewarm 
+------------
+      13006
+(1 row)
+
+Time: 185.725 ms
+ pg_prewarm 
+------------
+      73530
+(1 row)
+
+Time: 2035.912 ms (00:02.036)
+ pg_prewarm 
+------------
+     183824
+(1 row)
+
+Time: 1828.206 ms (00:01.828)
+ pg_prewarm 
+------------
+     254778
+(1 row)
+
+Time: 1164.215 ms (00:01.164)
+=== QUERY 1: Single Ad-hoc Scan ===
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=936626.51..936626.52 rows=1 width=8) (actual time=2679.440..2679.441 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.016..2387.551 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=113 read=21
+ Planning Time: 2.077 ms
+ Execution Time: 2680.031 ms
+(10 rows)
+
+Time: 2686.281 ms (00:02.686)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=952549.60..952549.61 rows=1 width=8) (actual time=2754.944..2754.946 rows=1 loops=1)
+   Buffers: shared hit=254778
+   ->  Seq Scan on votes  (cost=0.00..904780.34 rows=6369234 width=4) (actual time=0.006..2408.702 rows=6347604 loops=1)
+         Filter: ((creationdate >= '2012-01-01 00:00:00'::timestamp without time zone) AND (votetypeid = ANY ('{2,3,5}'::integer[])))
+         Rows Removed by Filter: 33652396
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.074 ms
+ Execution Time: 2755.331 ms
+(10 rows)
+
+Time: 2755.828 ms (00:02.756)
+=== QUERY 2: High-Cardinality GROUP BY ===
+SET
+Time: 0.122 ms
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3104788.26..3468937.46 rows=3443205 width=12) (actual time=12008.144..14127.309 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 512  Batches: 513  Memory Usage: 131865kB  Disk Usage: 842248kB
+   Buffers: shared hit=254778, temp read=67697 written=171973
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.017..2701.936 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=41 read=3
+ Planning Time: 12.250 ms
+ Execution Time: 14232.325 ms
+(10 rows)
+
+Time: 14244.993 ms (00:14.245)
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=5254796.00..5940054.34 rows=3443205 width=12) (actual time=19109.079..24363.296 rows=30000 loops=1)
+   Group Key: (postid % 30000)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131213kB  Disk Usage: 1646088kB
+   Buffers: shared hit=254778, temp read=133363 written=337665
+   ->  Seq Scan on votes  (cost=0.00..754779.80 rows=40000144 width=8) (actual time=0.008..2713.065 rows=40000000 loops=1)
+         Buffers: shared hit=254778
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.076 ms
+ Execution Time: 25560.150 ms
+(10 rows)
+
+Time: 25560.519 ms (00:25.561)
+RESET
+Time: 0.067 ms
+=== QUERY 3: Heavy JOIN + Multi-dimensional GROUP BY ===
+SET
+Time: 0.048 ms
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=3780296.71..4206923.11 rows=2400000 width=20) (actual time=31369.799..34785.598 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 256  Batches: 257  Memory Usage: 133913kB  Disk Usage: 880648kB
+   Buffers: shared hit=248886 read=18898, temp read=94621 written=203648
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=707.766..20390.978 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=248886 read=18898
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.007..1591.999 rows=40000000 loops=1)
+               Buffers: shared hit=248886 read=5892
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=705.461..705.463 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared read=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.018..217.191 rows=2000000 loops=1)
+                     Buffers: shared read=13006
+ Planning:
+   Buffers: shared hit=60 read=11
+ Planning Time: 1.513 ms
+ Execution Time: 34907.875 ms
+(18 rows)
+
+Time: 34910.393 ms (00:34.910)
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=6242805.57..7066058.38 rows=2400000 width=20) (actual time=31325.371..37876.052 rows=120088 loops=1)
+   Group Key: u.location, v.votetypeid, (u.reputation / 100)
+   Planned Partitions: 1024  Batches: 1025  Memory Usage: 131325kB  Disk Usage: 1921032kB
+   Buffers: shared hit=261924 read=5860, temp read=162051 written=401195
+   ->  Hash Join  (cost=58006.00..917786.40 rows=40000144 width=16) (actual time=439.513..19928.419 rows=40000000 loops=1)
+         Hash Cond: (v.userid = u.id)
+         Buffers: shared hit=261924 read=5860
+         ->  Seq Scan on votes v  (cost=0.00..654779.44 rows=40000144 width=6) (actual time=0.005..1648.125 rows=40000000 loops=1)
+               Buffers: shared hit=248918 read=5860
+         ->  Hash  (cost=33006.00..33006.00 rows=2000000 width=14) (actual time=438.070..438.071 rows=2000000 loops=1)
+               Buckets: 2097152  Batches: 1  Memory Usage: 109390kB
+               Buffers: shared hit=13006
+               ->  Seq Scan on users u  (cost=0.00..33006.00 rows=2000000 width=14) (actual time=0.008..118.769 rows=2000000 loops=1)
+                     Buffers: shared hit=13006
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.142 ms
+ Execution Time: 38096.405 ms
+(18 rows)
+
+Time: 38096.830 ms (00:38.097)
+RESET
+Time: 0.047 ms
+=== QUERY 4: Parallel Multi-Worker Aggregation ===
+SET
+Time: 0.031 ms
+SET
+Time: 0.023 ms
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1471905.48..3275933.36 rows=3443205 width=12) (actual time=3076.186..3364.763 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=248978 read=5828
+   ->  Gather Merge  (cost=1471905.48..3120989.13 rows=13772820 width=36) (actual time=3075.839..3124.194 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=248978 read=5828
+         ->  Sort  (cost=1470905.42..1479513.44 rows=3443205 width=36) (actual time=3054.033..3056.428 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 40697kB
+               Buffers: shared hit=248978 read=5828
+               Worker 0:  Sort Method: quicksort  Memory: 40697kB
+               Worker 1:  Sort Method: quicksort  Memory: 40697kB
+               Worker 2:  Sort Method: quicksort  Memory: 40697kB
+               Worker 3:  Sort Method: quicksort  Memory: 40697kB
+               ->  Partial HashAggregate  (cost=967280.56..1097053.92 rows=3443205 width=36) (actual time=3024.198..3034.259 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 128  Batches: 1  Memory Usage: 83481kB
+                     Buffers: shared hit=248950 read=5828
+                     Worker 0:  Batches: 1  Memory Usage: 83481kB
+                     Worker 1:  Batches: 1  Memory Usage: 83481kB
+                     Worker 2:  Batches: 1  Memory Usage: 83481kB
+                     Worker 3:  Batches: 1  Memory Usage: 83481kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.021..589.074 rows=8000000 loops=5)
+                           Buffers: shared hit=248950 read=5828
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.100 ms
+ Execution Time: 3365.389 ms
+(29 rows)
+
+Time: 3365.810 ms (00:03.366)
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=1496905.57..3309541.46 rows=3443205 width=12) (actual time=9738.307..10305.624 rows=10000 loops=1)
+   Group Key: ((postid % 10000))
+   Buffers: shared hit=249138 read=5668, temp read=87510 written=226703
+   ->  Gather Merge  (cost=1496905.57..3145989.22 rows=13772820 width=36) (actual time=9738.163..9856.374 rows=50000 loops=1)
+         Workers Planned: 4
+         Workers Launched: 4
+         Buffers: shared hit=249138 read=5668, temp read=87510 written=226703
+         ->  Sort  (cost=1495905.51..1504513.53 rows=3443205 width=36) (actual time=9616.610..9620.877 rows=10000 loops=5)
+               Sort Key: ((postid % 10000))
+               Sort Method: quicksort  Memory: 41166kB
+               Buffers: shared hit=249138 read=5668, temp read=87510 written=226703
+               Worker 0:  Sort Method: quicksort  Memory: 41166kB
+               Worker 1:  Sort Method: quicksort  Memory: 41166kB
+               Worker 2:  Sort Method: quicksort  Memory: 41166kB
+               Worker 3:  Sort Method: quicksort  Memory: 41166kB
+               ->  Partial HashAggregate  (cost=992280.66..1122054.01 rows=3443205 width=36) (actual time=3759.782..9601.063 rows=10000 loops=5)
+                     Group Key: (postid % 10000)
+                     Planned Partitions: 1024  Batches: 1023  Memory Usage: 524452kB  Disk Usage: 228744kB
+                     Buffers: shared hit=249110 read=5668, temp read=87510 written=226703
+                     Worker 0:  Batches: 1025  Memory Usage: 524452kB  Disk Usage: 208264kB
+                     Worker 1:  Batches: 1025  Memory Usage: 524452kB  Disk Usage: 225544kB
+                     Worker 2:  Batches: 1022  Memory Usage: 524452kB  Disk Usage: 226632kB
+                     Worker 3:  Batches: 1024  Memory Usage: 524452kB  Disk Usage: 233160kB
+                     ->  Parallel Seq Scan on votes  (cost=0.00..379778.45 rows=10000036 width=8) (actual time=0.023..596.303 rows=8000000 loops=5)
+                           Buffers: shared hit=249110 read=5668
+ Planning:
+   Buffers: shared hit=11 read=2
+ Planning Time: 12.402 ms
+ Execution Time: 10337.037 ms
+(29 rows)
+
+Time: 10396.840 ms (00:10.397)
+RESET
+Time: 0.137 ms
+RESET
+Time: 0.052 ms

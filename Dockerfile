@@ -16,20 +16,21 @@ RUN git clone --depth 1 https://github.com/citusdata/postgresql-hll.git /tmp/pos
 
 FROM postgres:16
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        wget \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 # Копирование собранных артефактов HLL из этапа сборки
 COPY --from=hll-builder /usr/share/postgresql/16/extension/hll.control /usr/share/postgresql/16/extension/
 COPY --from=hll-builder /usr/share/postgresql/16/extension/hll--*.sql /usr/share/postgresql/16/extension/
 COPY --from=hll-builder /usr/lib/postgresql/16/lib/hll.so /usr/lib/postgresql/16/lib/
 
 # Копирование файлов расширения (control, sql, so)
-COPY psql-extension/ /tmp/psql-extension/
-RUN cp /tmp/psql-extension/*.control $(pg_config --sharedir)/extension/ && \
-    cp /tmp/psql-extension/*.sql $(pg_config --sharedir)/extension/ && \
-    cp /tmp/psql-extension/*.so $(pg_config --pkglibdir)/ && \
-    rm -rf /tmp/psql-extension/
-
-# Копирование скрипта для заполнения пула воркеров и выдача прав на исполнение
-COPY tests/sql/fill_workers.sh /usr/local/bin/fill_workers.sh
-RUN chmod +x /usr/local/bin/fill_workers.sh
+COPY postgresql-ull/ /tmp/postgresql-ull/
+RUN cp /tmp/postgresql-ull/*.control $(pg_config --sharedir)/extension/ && \
+    cp /tmp/postgresql-ull/*.sql $(pg_config --sharedir)/extension/ && \
+    cp /tmp/postgresql-ull/*.so $(pg_config --pkglibdir)/ && \
+    rm -rf /tmp/postgresql-ull/
 
 EXPOSE 5432

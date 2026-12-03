@@ -1,0 +1,5 @@
+# UltraLogLog extension
+comment = 'UltraLogLog for real-time unique counting'
+default_version = '1.0'
+module_pathname = '$libdir/ull'
+relocatable = true

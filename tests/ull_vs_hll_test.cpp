@@ -1,4 +1,4 @@
-#include "SlidingHyperLogLog.hpp"
+#include "UltraLogLog.hpp"
 #include "citus_hll_wrapper.h"
 
 #include <iostream>
@@ -12,7 +12,7 @@
 #include <chrono>
 #include <algorithm>
 
-// Защита от выброса вычислений оптимизатором компилятора
+
 template <typename T>
 inline void doNotOptimize(T const& value) 
 {
@@ -130,7 +130,7 @@ void benchmarkInsertionThroughput(std::ofstream& csv)
 
     // Готовим два датасета заранее:
     // 1) 100% уникальных значений (высокая кардинальность)
-    // 2) 100 тыс. уникальных значений с повторами (как в тесте БД)
+    // 2) 100 тыс. уникальных значений с повторами
     std::vector<uint64_t> unique_stream(N);
     std::vector<uint64_t> dup_stream(N);
     for (uint64_t i = 0; i < N; ++i) 
@@ -140,12 +140,11 @@ void benchmarkInsertionThroughput(std::ofstream& csv)
     }
 
     std::cout << std::setw(6) << "p"
-              << std::setw(16) << "Dataset"
-              << std::setw(18) << "Citus HLL (M/s)"
-              << std::setw(18) << "ULL Single (M/s)"
-              << std::setw(18) << "ULL Batch (M/s)"
-              << std::setw(12) << "Speedup\n";
-    std::cout << std::string(88, '-') << "\n";
+                << std::setw(16) << "Dataset"
+                << std::setw(18) << "Citus HLL (M/s)"
+                << std::setw(18) << "ULL Single (M/s)"
+                << std::setw(12) << "Speedup\n";
+    std::cout << std::string(70, '-') << "\n";
 
     csv << "\nsection,p,dataset,citus_mops,ull_single_mops,ull_batch_mops,speedup_single_vs_citus\n";
 
@@ -182,26 +181,16 @@ void benchmarkInsertionThroughput(std::ofstream& csv)
             double ull_s_sec = std::chrono::duration<double>(t3 - t2).count();
             double ull_s_mops = (N / 1e6) / ull_s_sec;
 
-            // 3. UltraLogLog (пакетный addBatch: AVX2 + prefetch)
-            UltraLogLog ull_batch(p);
-            auto t4 = std::chrono::high_resolution_clock::now();
-            ull_batch.addBatch(data);
-            auto t5 = std::chrono::high_resolution_clock::now();
-            doNotOptimize(ull_batch.cardinality());
-            double ull_b_sec = std::chrono::duration<double>(t5 - t4).count();
-            double ull_b_mops = (N / 1e6) / ull_b_sec;
-
             double speedup = ull_s_mops / citus_mops;
 
             std::cout << std::setw(6) << (int)p
                       << std::setw(16) << label
                       << std::setw(18) << std::fixed << std::setprecision(2) << citus_mops
                       << std::setw(18) << ull_s_mops
-                      << std::setw(18) << ull_b_mops
                       << std::setw(11) << speedup << "x\n";
 
             csv << "throughput," << (int)p << "," << label << ","
-                << citus_mops << "," << ull_s_mops << "," << ull_b_mops << "," << speedup << "\n";
+                << citus_mops << "," << ull_s_mops << "," << "," << speedup << "\n";
         }
     }
 }
@@ -211,7 +200,7 @@ void benchmarkUnionAndCardinality(std::ofstream& csv)
 {
     std::cout << "\n[4/4] Union/Merge & Cardinality Latency Benchmark (200 daily sketches, p = 12)\n";
     constexpr uint8_t p = 12;
-    constexpr int NUM_SKETCHES = 200; // имитация 200 дней из таблицы daily_uniques
+    constexpr int NUM_SKETCHES = 200; // имитация 200 дней
     constexpr int ITERS = 500;
 
     std::vector<CitusHllHandle*> citus_days(NUM_SKETCHES);

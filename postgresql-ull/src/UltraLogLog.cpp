@@ -1,8 +1,7 @@
-#include "SlidingHyperLogLog.hpp"
+#include "UltraLogLog.hpp"
 
 #include <cmath>
 #include <algorithm>
-#include <limits>
 
 namespace {
 
@@ -18,8 +17,8 @@ constexpr double ETA3 = 0.9824082545153715;
 constexpr double MLE_BIAS_CORRECTION = 0.4814702446159285;
 
 // Теоретические константы относительной стандартной ошибки: sqrt(MVP / 8)
-// Для MLE: sqrt(4.631289 / 8) ≈ 0.76086 (на 28% меньше памяти, чем HLL)
-// Для FGRA: sqrt(4.895145 / 8) ≈ 0.78224 (на 24% меньше памяти, чем HLL)
+// Для MLE: sqrt(4.631289 / 8) ≈ 0.76086
+// Для FGRA: sqrt(4.895145 / 8) ≈ 0.78224
 constexpr double RSE_FACTOR_MLE  = 0.7608620932862932;
 constexpr double RSE_FACTOR_FGRA = 0.7822359778225494;
 
@@ -108,7 +107,6 @@ inline double evalPhi(double z) noexcept
     return factor * sum;
 }
 
-// В анонимном namespace в UltraLogLog.cpp:
 const auto& getMergeLut() noexcept 
 {
     static const auto lut = []() {
@@ -338,8 +336,6 @@ double UltraLogLog::estimateMLE(const std::array<uint32_t, 256>& hist) const noe
     }
 
     // Решаем уравнение d(ln L)/dn = 0 методом Ньютона-Рафсона:
-    // f(n)  = -alpha/m + sum_{u} beta_u * (2^-u / m) / (exp(n / (m * 2^u)) - 1) = 0
-    // f'(n) = -sum_{u} beta_u * (2^-u / m)^2 * exp(n / (m * 2^u)) / (exp(n / (m * 2^u)) - 1)^2
     const double target = alpha / m_double;
 
     for (int iter = 0; iter < 30; ++iter) 
@@ -358,8 +354,6 @@ double UltraLogLog::estimateMLE(const std::array<uint32_t, 256>& hist) const noe
             if (x < 1e-7) 
             {
                 // Разложение Тейлора для численной устойчивости при малых x:
-                // 1 / (e^x - 1) ≈ 1/x - 1/2 + x/12
-                // e^x / (e^x - 1)^2 ≈ 1/x^2 - 1/12
                 f_val += b_u * step * (1.0 / x - 0.5 + x / 12.0);
                 f_der -= b_u * step * step * (1.0 / (x * x) - 1.0 / 12.0);
             } 

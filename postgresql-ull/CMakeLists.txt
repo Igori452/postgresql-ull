@@ -1,7 +1,7 @@
-project(SlidingHLL-API)
+project(postgresql-ull)
 
 add_library(${PROJECT_NAME} 
-    STATIC src/SlidingHyperLogLog.cpp)
+    STATIC src/UltraLogLog.cpp)
 
 target_include_directories(${PROJECT_NAME} 
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

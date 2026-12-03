@@ -1,17 +1,17 @@
 cmake_minimum_required(VERSION 3.15)
 
-project(SlidingHLLForPSQL)
+project(postgresql-ull-stand)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_subdirectory(psql-extension/SlidingHyperLogLog-API)
+add_subdirectory(postgresql-ull/)
 
 add_executable(${PROJECT_NAME} 
-    tests/SlidingHyperLogLogTests.cpp)
+    tests/ull_vs_hll_test.cpp)
 
 target_link_libraries(${PROJECT_NAME} 
-    PRIVATE SlidingHLL-API)
+    PRIVATE postgresql-ull)
 
 add_subdirectory(third_party)
-target_link_libraries(SlidingHLLForPSQL PRIVATE SlidingHLL-API CitusHLL-Core)
+target_link_libraries(postgresql-ull-stand PRIVATE postgresql-ull CitusHLL-Core)
